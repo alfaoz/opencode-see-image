@@ -14,6 +14,7 @@ import os from "os"
 import fs from "fs"
 import { spawn } from "node:child_process"
 import { EXT_MEDIA, modelSupportsVision, resolveImage } from "./lib.ts"
+import { hasVersionPin } from "./updates.ts"
 import {
   CLI_NO_TOOLS_PERMISSION,
   DEFAULT_QUESTION,
@@ -268,12 +269,9 @@ export async function createV1Hooks(ctx: any, options?: SeeImageOptions) {
   const { client, $ } = ctx
   const cfg = resolveConfig(options)
 
-  autoUpdate({
-    pkgName: PKG_NAME,
-    client,
-    $,
-    importMeta: import.meta,
-  })
+  if (!hasVersionPin(ctx.directory ?? process.cwd())) {
+    autoUpdate({ pkgName: PKG_NAME, client, $, importMeta: import.meta }).catch(() => {})
+  }
 
   // Vision capability of the model most recently used per session. Populated
   // by the chat hooks below (which always run before the model can call any
