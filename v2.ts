@@ -71,7 +71,7 @@ export async function setupV2(ctx: any, options?: SeeImageOptions) {
   const cwd: string = ctx?.location?.directory ?? process.cwd()
 
   // Best-effort and never awaited, so it can't hold up activation.
-  if (!hasVersionPin(cwd)) {
+  if (!hasVersionPin(cwd, ctx?.location?.project?.id)) {
     autoUpdate({ pkgName: PKG_NAME, importMeta: import.meta, runtime: "v2" }).catch(() => {})
   }
 

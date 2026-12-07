@@ -29,7 +29,7 @@ export function configHasVersionPin(text: string): boolean {
 // The update kit can modify user config or invoke a global CLI update even
 // when the instance was loaded from a project config. Treat a pin in any
 // applicable scope as an opt-out; never try to resolve away explicit pins.
-export function hasVersionPin(directory: string): boolean {
+export function hasVersionPin(directory: string, projectID?: string): boolean {
   const env = process.env
   if (env.OPENCODE_CONFIG_CONTENT && configHasVersionPin(env.OPENCODE_CONFIG_CONTENT)) {
     return true
@@ -44,6 +44,9 @@ export function hasVersionPin(directory: string): boolean {
   if (env.OPENCODE_CONFIG) candidates.add(path.resolve(env.OPENCODE_CONFIG))
   if (env.OPENCODE_CONFIG_DIR) add(env.OPENCODE_CONFIG_DIR)
   const globalDir = path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "opencode")
+  // v2 replaces its global config directory when OPENCODE_CONFIG_DIR is set.
+  // Update-kit 0.6 still rewrites exact pins in the default directory, so keep
+  // protecting potential write targets even if v2 is not loading them.
   add(globalDir)
   candidates.add(path.join(globalDir, "config.json"))
   const systemDir = ({ linux: "/etc/opencode", darwin: "/Library/Application Support/opencode", win32: path.join(env.ProgramData || "C:\\ProgramData", "opencode") } as Record<string, string>)[process.platform]
@@ -51,6 +54,20 @@ export function hasVersionPin(directory: string): boolean {
   else if (systemDir) add(systemDir)
 
   if (!/^(?:1|true)$/i.test(env.OPENCODE_DISABLE_PROJECT_CONFIG ?? "")) {
+    // v2 exposes the project identity, but not the resolved overlay flag.
+    // Protect this project's overlay if present unless the environment
+    // explicitly disables it. Never consider another project's overlay.
+    const overlayOverride = env.OPENCODE_FLAGS?.split(",")
+      .map((flag) => flag.trim())
+      .findLast((flag) => flag === "project_overlay" || flag === "-project_overlay")
+    if (
+      overlayOverride !== "-project_overlay" &&
+      typeof projectID === "string" &&
+      projectID !== "global" &&
+      !/^(?:|\.{1,2})$|[\\/:]/.test(projectID)
+    ) {
+      add(path.join(env.OPENCODE_CONFIG_DIR ?? globalDir, "project", projectID))
+    }
     for (let dir = path.resolve(directory); ; dir = path.dirname(dir)) {
       add(dir)
       add(path.join(dir, ".opencode"))
