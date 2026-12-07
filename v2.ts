@@ -15,6 +15,7 @@
 
 import { autoUpdate } from "opencode-plugin-update-kit"
 import { EXT_MEDIA, declaredVision, modelSupportsVision, resolveImageV2 } from "./lib.ts"
+import { hasVersionPin } from "./updates.ts"
 import {
   createDescriptionCache,
   defaultCacheDir,
@@ -70,7 +71,9 @@ export async function setupV2(ctx: any, options?: SeeImageOptions) {
   const cwd: string = ctx?.location?.directory ?? process.cwd()
 
   // Best-effort and never awaited, so it can't hold up activation.
-  autoUpdate({ pkgName: PKG_NAME, importMeta: import.meta, runtime: "v2" }).catch(() => {})
+  if (!hasVersionPin(cwd, ctx?.location?.project?.id)) {
+    autoUpdate({ pkgName: PKG_NAME, importMeta: import.meta, runtime: "v2" }).catch(() => {})
+  }
 
   // Vision capability of the model most recently used per session, consulted
   // in execute() to fail soft when a vision-capable model calls see_image.
